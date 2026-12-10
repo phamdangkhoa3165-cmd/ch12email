@@ -5,9 +5,9 @@ import javax.naming.NamingException;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.ResultSet;
 
 public class ConnectionPool {
     private static ConnectionPool pool;
@@ -15,10 +15,19 @@ public class ConnectionPool {
 
     private ConnectionPool() {
         try {
-            InitialContext context = new InitialContext();
-            dataSource = (DataSource) context.lookup("java:/comp/env/jdbc/murach");
-        } catch (NamingException exception) {
+            Class.forName("org.postgresql.Driver");
+        } catch (ClassNotFoundException exception) {
             System.out.println(exception);
+        }
+
+        String dbUrl = System.getenv("DB_URL");
+        if (dbUrl == null || dbUrl.isBlank()) {
+            try {
+                InitialContext context = new InitialContext();
+                dataSource = (DataSource) context.lookup("java:/comp/env/jdbc/murach");
+            } catch (NamingException exception) {
+                System.out.println(exception);
+            }
         }
     }
 
@@ -31,11 +40,19 @@ public class ConnectionPool {
 
     public Connection getConnection() {
         try {
-            return dataSource.getConnection();
+            String dbUrl = System.getenv("DB_URL");
+            if (dbUrl != null && !dbUrl.isBlank()) {
+                String dbUser = System.getenv("DB_USER");
+                String dbPassword = System.getenv("DB_PASSWORD");
+                return DriverManager.getConnection(dbUrl, dbUser, dbPassword);
+            }
+            if (dataSource != null) {
+                return dataSource.getConnection();
+            }
         } catch (SQLException exception) {
             System.out.println(exception);
-            return null;
         }
+        return null;
     }
 
     public void freeConnection(Connection connection) {
